@@ -1,5 +1,5 @@
 // Guarda la app en el teléfono para que abra sin internet
-const CACHE = 'agenda-v9';
+const CACHE = 'agenda-v10';
 const FILES = ['./', 'index.html', 'manifest.json', 'icono-192.png', 'icono-512.png', 'icono-maskable.png'];
 
 self.addEventListener('install', (e) => {

@@ -59,6 +59,14 @@ label{display:block;font-size:.8rem;font-weight:700;color:var(--muted);margin:10
 .dos{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 [hidden]{display:none!important}
 #aviso{position:fixed;left:12px;right:12px;bottom:96px;max-width:500px;margin:auto;background:#26333d;color:#fff;font-weight:800;border-radius:20px;padding:12px 16px;z-index:5}
+.item{display:block}.item .cuerpo{display:block}
+.pie{display:flex;justify-content:flex-end;gap:8px;margin-top:6px}.pie button{padding:6px 16px;font-size:.85rem}
+.marca.on{background:#3fdc6c;color:#04202b}
+nav{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}nav button{font-size:.66rem;padding:8px 0}
+.entrega{border:1px solid #00d6b4;border-radius:18px;padding:0 10px 10px;margin-top:10px}.entrega label{color:#00f0d0}
+#formTarea{display:flex;gap:8px;margin:10px 0}#formTarea button{flex:none}
+.arriba{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.perfil{display:inline-flex;gap:7px;align-items:center;font-weight:800;margin-top:6px}.perfil img{width:30px;height:30px;border-radius:50%;border:2px solid #00d6b4}
 </style>
 </head>
 <body>
@@ -67,18 +75,20 @@ label{display:block;font-size:.8rem;font-weight:700;color:var(--muted);margin:10
  <symbol id="i-mes" viewBox="0 0 24 24"><rect x="3.500" y="5" width="17" height="15.500" rx="3"/><path d="M3.500 10H20.500M8 3V7M16 3V7"/></symbol>
  <symbol id="i-pautas" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11a6.500 6.500 0 0 0 13 0M12 17.500V21M8.500 21H15.500"/></symbol>
  <symbol id="i-personal" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4.200"/><path d="M4 21c0-4.500 3.500-7 8-7s8 2.500 8 7Z"/></symbol>
+ <symbol id="i-tareas" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M7.500 16.500 8.500 13 14.500 7 17 9.500 11 15.500ZM13 8.500 15.500 11"/></symbol>
  <symbol id="i-ajustes" viewBox="0 0 24 24"><path d="M4 7H20M4 17H20"/><circle cx="9" cy="7" r="2.500" fill="#16242f"/><circle cx="15" cy="17" r="2.500" fill="#16242f"/></symbol>
 </svg>
 <main>
  <header>
-  <div><h1>Agenda</h1><div class="sub" id="fechaHoy"></div><div class="reloj" id="reloj"></div><div class="sub" id="nube"></div></div>
+  <div><h1>Agenda</h1><div class="sub" id="fechaHoy"></div><div class="arriba"><div class="reloj" id="reloj"></div><div class="perfil" id="perfil" hidden><img id="foto" alt="" referrerpolicy="no-referrer"><span id="nombre"></span></div></div><div class="sub" id="nube"></div></div>
   <button class="redondo" id="btnAjustes" aria-label="Ajustes"><svg class="ico" aria-hidden="true"><use href="#i-ajustes"/></svg></button>
  </header>
  <nav id="nav">
   <button data-v="inicio"><svg class="ico" aria-hidden="true"><use href="#i-inicio"/></svg>Inicio</button><button data-v="mes"><svg class="ico" aria-hidden="true"><use href="#i-mes"/></svg>Mes</button>
-  <button data-v="pautas"><svg class="ico" aria-hidden="true"><use href="#i-pautas"/></svg>Pautas</button><button data-v="personal"><svg class="ico" aria-hidden="true"><use href="#i-personal"/></svg>Personal</button>
+  <button data-v="pautas"><svg class="ico" aria-hidden="true"><use href="#i-pautas"/></svg>Pautas</button><button data-v="personal"><svg class="ico" aria-hidden="true"><use href="#i-personal"/></svg>Personal</button><button data-v="tareas"><svg class="ico" aria-hidden="true"><use href="#i-tareas"/></svg>Por hacer</button>
  </nav>
  <div id="buscador" hidden><input type="search" id="buscar" list="sugerencias" placeholder="Escribe un estudio..." aria-label="Buscar estudio" autocomplete="off"><datalist id="sugerencias"></datalist></div>
+ <form id="formTarea" hidden><input id="tareaTxt" placeholder="¿Qué tienes que hacer?" aria-label="Nueva cosa por hacer" autocomplete="off"><button class="on">Agregar</button></form>
  <div id="controles"></div>
  <div id="lista"></div>
 </main>
@@ -100,11 +110,13 @@ label{display:block;font-size:.8rem;font-weight:700;color:var(--muted);margin:10
    <label for="actividad">Actividad</label><input id="actividad" placeholder="Cine, cita, entreno...">
    <div class="fila" id="cats"></div>
   </div>
+  <div id="cajaHora">
   <label for="hora" id="lblHora"></label><div class="horario" id="hora">
    <select id="hh" aria-label="Hora"></select><b>:</b><select id="mm" aria-label="Minutos"></select>
    <button type="button" data-ap="AM">AM</button><button type="button" data-ap="PM">PM</button>
   </div>
-  <div id="campoNotas"><label for="notas">Qué se grabó o entregó</label><textarea id="notas" rows="2"></textarea></div>
+  </div>
+  <div id="campoNotas"><label for="notas" id="lblNotas"></label><textarea id="notas" rows="2"></textarea></div>
   <div class="fila" style="justify-content:space-between;margin-top:16px">
    <button type="button" id="borrar">Borrar</button>
    <span><button type="button" data-cerrar>Cancelar</button> <button type="submit" class="on">Guardar</button></span>
@@ -157,8 +169,9 @@ function limpiar(x){
   notes:String(i.notes||'')+(i.time&&!hora24(i.time)?` (hora: ${i.time})`:'')}));
  const personal=(Array.isArray(x?.personal)?x.personal:[]).filter(ok).map(i=>({...base(i),title:String(i.title||'Actividad'),cat:CATS[i.cat]?i.cat:'general',
   notes:String(i.notes||'')+(i.time&&!hora24(i.time)?` (hora: ${i.time})`:'')}));
+ const tareas=(Array.isArray(x?.tareas)?x.tareas:[]).filter(ok).map(i=>({id:String(i.id||nuevoId()),date:i.date,title:String(i.title||''),status:i.status==='done'?'done':'pending'}));
  const estudios=[...new Set([...(Array.isArray(x?.estudios)?x.estudios:[]),...pautas.map(p=>p.studio)].map(String))].sort((a,b)=>a.localeCompare(b,'es'));
- return{pautas,personal,estudios};
+ return{pautas,personal,estudios,tareas};
 }
 function leer(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}}
 let datos=limpiar(leer(CLAVE)||{pautas:leer('agenda_pautas_2027_v8'),personal:leer('agenda_personal_2027_v8')});
@@ -167,7 +180,7 @@ function guardar(){
  catch(e){avisar('No se pudo guardar en este aparato. Libera espacio en el teléfono.');return false}
 }
 
-let vista='inicio',mes=new Date(new Date().getFullYear(),new Date().getMonth(),1),periodo='mes',soloPend=false,busca='',edit={};
+let vista='inicio',mes=new Date(new Date().getFullYear(),new Date().getMonth(),1),periodo='mes',verMes='agenda',soloPend=false,busca='',edit={};
 
 function avisar(msg){const a=$('aviso');(document.querySelector('dialog[open]')||document.body).appendChild(a);a.textContent=msg;a.hidden=false;clearTimeout(avisar.t);avisar.t=setTimeout(()=>a.hidden=true,4000)}
 
@@ -180,18 +193,22 @@ function choca(p){
  const min=t=>+t.slice(0,2)*60+ +t.slice(3);
  return datos.pautas.some(o=>o.id!==p.id&&o.date===p.date&&o.mode==='live'&&o.status!=='done'&&o.time&&Math.abs(min(o.time)-min(p.time))<60);
 }
+const LISTAS={pauta:'pautas',personal:'personal',tarea:'tareas'};
 function tarjeta(i,conFecha){
- const p=i.tipo==='pauta',h=hora12(i.time);
+ const p=i.tipo==='pauta',tarea=i.tipo==='tarea',h=hora12(i.time),hecho=i.status==='done';
  const cuando=p&&i.mode==='pr'?('Remota'+(h?' · entregar antes de '+h:'')):(h||(p?'Sin hora':''));
  const f=conFecha?fecha(i.date).toLocaleDateString('es-VE',{weekday:'short',day:'numeric',month:'short',year:'numeric'}):'';
- return`<div class="item ${i.status==='done'?'lista':''}" style="--c:${COLOR_DIA[fecha(i.date).getDay()]}">
-  <button class="redondo marca ${i.status==='done'?'on':''}" data-marcar="${esc(i.id)}" data-tipo="${i.tipo}" aria-label="Marcar como listo">✓</button>
+ const boton=p?(i.mode==='pr'?(hecho?'✓ Entregado':'Marcar entregado'):(hecho?'✓ Lista':'Marcar lista')):(hecho?'✓ Hecho':'Marcar hecho');
+ const tipo=p?ICO('pautas')+'Pauta':tarea?ICO('tareas')+'Por hacer':ICO('personal')+CATS[i.cat];
+ return`<div class="item ${hecho?'lista':''}" style="--c:${COLOR_DIA[fecha(i.date).getDay()]}">
   <div class="cuerpo" data-editar="${esc(i.id)}" data-tipo="${i.tipo}">
    ${f?`<div class="sub">${f}</div>`:''}
-   ${cuando?`<span class="etq">${cuando}</span>`:''}<span class="etq">${p?ICO('pautas')+'Pauta':ICO('personal')+CATS[i.cat]}</span>${choca(i)?'<span class="etq choque">⚠️ Choca de hora</span>':''}
+   ${tarea&&!conFecha&&!hecho?'':`${cuando?`<span class="etq">${cuando}</span>`:''}<span class="etq">${tipo}</span>`}${choca(i)?'<span class="etq choque">Choca de hora</span>':''}
    <div><strong>${esc(p?i.studio:i.title)}</strong></div>
    ${i.notes?`<div class="sub">${esc(i.notes)}</div>`:''}
-  </div></div>`;
+  </div>
+  <div class="pie">${tarea?`<button data-quitar-tarea="${esc(i.id)}">Borrar</button>`:''}<button class="marca ${hecho?'on':''}" data-marcar="${esc(i.id)}" data-tipo="${i.tipo}">${boton}</button></div>
+ </div>`;
 }
 function porDias(items){
  const hoy=iso(new Date());let dia='';
@@ -211,25 +228,31 @@ function reloj(){
 }
 let diaPintado=iso(new Date());
 setInterval(()=>{reloj();const d=iso(new Date());if(d!==diaPintado&&!document.querySelector('dialog[open]')){diaPintado=d;pintar()}},1000);
+try{const g=sessionStorage.getItem('vista');if(['inicio','mes','pautas','personal','tareas'].includes(g))vista=g}catch(e){}
 function pintar(){
+ try{sessionStorage.setItem('vista',vista)}catch(e){}
  const hoy=iso(new Date());
  document.documentElement.style.setProperty('--mes',COLOR_MES[0]);
  reloj();
  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===vista));
- let c='',h='';const items=todo();
+ let c='',h='';const items=todo();const porHacer=items.filter(i=>i.status!=='done');
+ $('formTarea').hidden=vista!=='tareas';
  if(vista==='inicio'){
   for(const[n,t]of[[0,'Hoy'],[1,'Mañana']]){
-   const l=items.filter(i=>i.date===sumar(hoy,n));
+   const l=porHacer.filter(i=>i.date===sumar(hoy,n));
    h+=`<h2>${t}</h2>`+(l.length?l.map(i=>tarjeta(i)).join(''):vacio('Nada anotado.'));
   }
-  const prox=items.filter(i=>i.date>sumar(hoy,1)&&i.date<=sumar(hoy,14));
+  const prox=porHacer.filter(i=>i.date>sumar(hoy,1)&&i.date<=sumar(hoy,14));
   h+='<div class="semana">Próximas dos semanas</div>'+(porDias(prox)||vacio('Nada anotado todavía.'));
  }
  if(vista==='mes'){
   const y=mes.getFullYear(),m=mes.getMonth(),pref=`${y}-${pad(m+1)}`;
   c=`<div class="mesbar"><button class="redondo" data-mes="-1" aria-label="Mes anterior">‹</button><strong>${MESES[m].toUpperCase()} ${y}</strong><button class="redondo" data-mes="1" aria-label="Mes siguiente">›</button></div>`
+   +chips([['agenda','Agenda'],['historial','Historial']],verMes,'data-ver')
    +'<div class="fila"><button data-mes="0">Ir a este mes</button></div>';
-  const l=items.filter(i=>i.date.startsWith(pref));
+  const hechas=verMes==='historial';
+  const todos=hechas?[...items,...datos.tareas.map(t=>({...t,tipo:'tarea'}))].sort((a,b)=>a.date.localeCompare(b.date)):items;
+  const l=todos.filter(i=>i.date.startsWith(pref)&&(i.status==='done')===hechas);
   const ultimo=new Date(y,m+1,0).getDate();
   for(let ini=1,n=1;ini<=ultimo;n++){
    const dow=new Date(y,m,ini).getDay(),fin=Math.min(ultimo,ini+(dow?7-dow:0));
@@ -237,7 +260,7 @@ function pintar(){
    if(s.length)h+=`<div class="semana">Semana ${n} · del ${ini} al ${fin} · ${s.length}</div>`+porDias(s);
    ini=fin+1;
   }
-  h=h||vacio('Nada anotado en este mes.');
+  h=h||vacio(hechas?'Todavía no hay nada hecho en este mes.':'Nada pendiente en este mes.');
  }
  const esLista=vista==='pautas'||vista==='personal';
  $('buscador').hidden=vista!=='pautas';
@@ -251,6 +274,12 @@ function pintar(){
   $('sugerencias').innerHTML=datos.estudios.map(e=>`<option value="${esc(e)}">`).join('');
   const l=items.filter(i=>i.tipo===tipo&&i.date.startsWith(pref)&&(!soloPend||i.status!=='done')&&(!q||llano(i.studio).includes(q))).reverse();
   h=`<div class="semana">${l.length} ${tipo==='pauta'?'pauta(s)':'actividad(es)'} · de la última a la primera</div>`+(l.map(i=>tarjeta(i,true)).join('')||vacio('No hay nada con ese filtro.'));
+ }
+ if(vista==='tareas'){
+  const t=datos.tareas.map(x=>({...x,tipo:'tarea'}));
+  const faltan=t.filter(x=>x.status!=='done'),listas=t.filter(x=>x.status==='done'&&x.date===hoy);
+  h=faltan.map(x=>tarjeta(x)).join('')||vacio('No tienes nada por hacer.');
+  if(listas.length)h+='<div class="semana">Hechas hoy</div>'+listas.map(x=>tarjeta(x)).join('');
  }
  $('controles').innerHTML=c;$('lista').innerHTML=h;
 }
@@ -267,9 +296,12 @@ function marcarForm(){
  document.querySelectorAll('#tipos button').forEach(b=>b.classList.toggle('on',b.dataset.t===edit.tipo));
  document.querySelectorAll('#modos button').forEach(b=>b.classList.toggle('on',b.dataset.m===edit.mode));
  $('tipos').hidden=!!edit.id;
- $('soloPauta').hidden=!p;$('soloPersonal').hidden=p;$('campoNotas').hidden=!p;
+ $('soloPauta').hidden=!p;$('soloPersonal').hidden=p;
+ $('lblNotas').textContent=p?'Qué se grabó o entregó':'Descripción o recordatorios';
+ $('notas').placeholder=p?'':'Ej.: avisar a..., llevar...';
+ $('cajaHora').classList.toggle('entrega',p&&edit.mode==='pr');
  $('nuevoEstudio').hidden=!(p&&$('estudio').value==='+');
- $('lblHora').textContent=p&&edit.mode==='pr'?'Hora límite de entrega (opcional)':'Hora (opcional)';
+ $('lblHora').textContent=p&&edit.mode==='pr'?'Hora máxima de entrega (opcional)':'Hora (opcional)';
  $('cats').innerHTML=Object.entries(CATS).map(([v,t])=>`<button type="button" class="${v===edit.cat?'on':''}" data-c="${v}">${t}</button>`).join('');
 }
 let ampm='AM';
@@ -313,7 +345,7 @@ $('form').onsubmit=e=>{
  }else{
   const t=$('actividad').value.trim();
   if(!t)return avisar('Falta la actividad.');
-  item={...base,title:t,cat:edit.cat,notes:edit.notes};
+  item={...base,title:t,cat:edit.cat,notes:$('notas').value.trim()};
  }
  const l=datos[p?'pautas':'personal'],n=l.findIndex(x=>x.id===item.id);
  if(n<0)l.push(item);else l[n]=item;
@@ -332,32 +364,47 @@ $('modos').onclick=e=>{const m=e.target.dataset.m;if(m){edit.mode=m;marcarForm()
 $('cats').onclick=e=>{const c=e.target.dataset.c;if(c){edit.cat=c;marcarForm()}};
 $('estudio').onchange=marcarForm;
 
-$('mas').onclick=()=>editar(vista==='personal'?'personal':'pauta');
+$('mas').onclick=()=>vista==='tareas'?$('tareaTxt').focus():editar(vista==='personal'?'personal':'pauta');
 $('buscar').oninput=e=>{busca=e.target.value;pintar()};
 $('nav').onclick=e=>{const v=e.target.closest('[data-v]')?.dataset.v;if(v){vista=v;pintar()}};
 $('controles').onclick=e=>{
  const d=e.target.dataset;
  if(d.mes!==undefined){const n=new Date();mes=+d.mes?new Date(mes.getFullYear(),mes.getMonth()+ +d.mes,1):new Date(n.getFullYear(),n.getMonth(),1);pintar()}
+ if(d.ver){verMes=d.ver;pintar()}
  if(d.periodo){periodo=d.periodo;pintar()}
  if(d.paso){mes=periodo==='anio'?new Date(mes.getFullYear()+ +d.paso,mes.getMonth(),1):new Date(mes.getFullYear(),mes.getMonth()+ +d.paso,1);pintar()}
  if(d.pend){soloPend=!soloPend;pintar()}
 };
 $('lista').onclick=e=>{
- const m=e.target.closest('[data-marcar]'),ed=e.target.closest('[data-editar]');
- if(m){const i=datos[m.dataset.tipo==='pauta'?'pautas':'personal'].find(x=>x.id===m.dataset.marcar);i.status=i.status==='done'?'pending':'done';guardar();pintar()}
+ const q=e.target.closest('[data-quitar-tarea]'),m=e.target.closest('[data-marcar]'),ed=e.target.closest('[data-editar]');
+ if(q){if(confirm('¿Seguro que quieres borrar esto?')){datos.tareas=datos.tareas.filter(x=>x.id!==q.dataset.quitarTarea);guardar();pintar()}}
+ else if(m){
+  const i=datos[LISTAS[m.dataset.tipo]].find(x=>x.id===m.dataset.marcar);
+  i.status=i.status==='done'?'pending':'done';
+  if(m.dataset.tipo==='tarea')i.date=iso(new Date());
+  guardar();pintar();
+  if(i.status==='done')avisar('Listo. Quedó en el historial del mes.');
+ }
+ else if(ed&&ed.dataset.tipo==='tarea'){
+  const i=datos.tareas.find(x=>x.id===ed.dataset.editar),t=prompt('Editar',i.title);
+  if(t&&t.trim()){i.title=t.trim();guardar();pintar()}
+ }
  else if(ed)editar(ed.dataset.tipo,ed.dataset.editar);
 };
-
+$('formTarea').onsubmit=e=>{
+ e.preventDefault();const t=$('tareaTxt').value.trim();if(!t)return;
+ datos.tareas.push({id:nuevoId(),date:iso(new Date()),title:t,status:'pending'});$('tareaTxt').value='';guardar();pintar();
+};
 /* Deslizar con el dedo: hacia la izquierda avanza Inicio, Mes, Pautas, Personal y vuelve a Inicio */
-const VISTAS=['inicio','mes','pautas','personal'];
+const VISTAS=['inicio','mes','pautas','personal','tareas'];
 let toque=null;
 addEventListener('touchstart',e=>{toque=document.querySelector('dialog[open]')||e.touches.length>1?null:{x:e.touches[0].clientX,y:e.touches[0].clientY}},{passive:true});
 addEventListener('touchend',e=>{
  if(!toque)return;
  const dx=e.changedTouches[0].clientX-toque.x,dy=e.changedTouches[0].clientY-toque.y;toque=null;
  if(Math.abs(dx)<60||Math.abs(dx)<Math.abs(dy)*1.3)return;
- vista=VISTAS[(VISTAS.indexOf(vista)+(dx<0?1:3))%4];pintar();scrollTo(0,0);
- for(const el of[$('buscador'),$('controles'),$('lista')]){el.classList.remove('entra-der','entra-izq');void el.offsetWidth;el.classList.add(dx<0?'entra-der':'entra-izq')}
+ vista=VISTAS[(VISTAS.indexOf(vista)+(dx<0?1:VISTAS.length-1))%VISTAS.length];pintar();scrollTo(0,0);
+ for(const el of[$('buscador'),$('formTarea'),$('controles'),$('lista')]){el.classList.remove('entra-der','entra-izq');void el.offsetWidth;el.classList.add(dx<0?'entra-der':'entra-izq')}
 },{passive:true});
 
 /* Ajustes */
@@ -388,6 +435,7 @@ function actuales(){
  const m=new Map();
  datos.pautas.forEach(d=>m.set('p_'+d.id,{k:'pautas',d}));
  datos.personal.forEach(d=>m.set('a_'+d.id,{k:'personal',d}));
+ datos.tareas.forEach(d=>m.set('t_'+d.id,{k:'tareas',d}));
  datos.estudios.forEach(d=>m.set('e_'+encodeURIComponent(d),{k:'estudios',d}));
  return m;
 }
@@ -399,6 +447,13 @@ function sellar(cuando){
  guardarMeta();
 }
 let F,A,auth,db,usuario=null,alDia=false,parar=null,fallo='';
+function perfil(u){
+ let p=leer('mi_agenda_perfil');
+ if(u!==undefined){p=u?{n:u.displayName||'',f:u.photoURL||''}:null;try{localStorage.setItem('mi_agenda_perfil',JSON.stringify(p))}catch(e){}}
+ $('perfil').hidden=!p?.n;if(!p?.n)return;
+ $('nombre').textContent=p.n;$('foto').hidden=!p.f;
+ if(p.f){$('foto').onerror=()=>$('foto').hidden=true;$('foto').src=p.f}
+}
 function estado(){
  const faltan=Object.values(meta.r).filter(x=>!x.ok).length;
  let t;
@@ -470,7 +525,7 @@ async function arrancar(){
   const[app,au,fs]=await Promise.all(['app','auth','firestore'].map(n=>import(SDK+'firebase-'+n+'.js')));
   const a=app.initializeApp(CONFIG);A=au;F=fs;auth=au.getAuth(a);db=fs.getFirestore(a);
   au.onAuthStateChanged(auth,u=>{
-   usuario=u;parar?.();parar=null;
+   usuario=u;perfil(u);parar?.();parar=null;
    if(u){
     if(meta.uid!==u.uid){meta.uid=u.uid;meta.desde=0;Object.values(meta.r).forEach(x=>x.ok=false);guardarMeta()}
     Object.values(meta.r).forEach(x=>delete x.enviando);
@@ -491,6 +546,7 @@ function conGoogle(){
 $('syncEntrar').onclick=$('syncRegistro').onclick=conGoogle;
 $('syncSalir').onclick=()=>A.signOut(auth);
 window.alGuardar=()=>{sellar(Date.now());subir()};
+perfil();
 sellar(1); // lo que ya estaba cuenta como antiguo
 addEventListener('online',()=>{if(!F)arrancar();else if(usuario)escuchar()});
 addEventListener('offline',estado);
