@@ -1,5 +1,5 @@
 // Guarda la app en el teléfono para que abra sin internet
-const CACHE = 'agenda-v10';
+const CACHE = 'agenda-v11';
 const FILES = ['./', 'index.html', 'manifest.json', 'icono-192.png', 'icono-512.png', 'icono-maskable.png'];
 
 self.addEventListener('install', (e) => {
@@ -8,8 +8,10 @@ self.addEventListener('install', (e) => {
 });
 
 self.addEventListener('fetch', (e) => {
-  // Solo guarda los archivos de la propia agenda
-  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
+  const url = new URL(e.request.url);
+  // Las piezas de Firebase también se guardan, para abrir sin internet con la sesión puesta
+  const firebase = url.origin === 'https://www.gstatic.com' && url.pathname.startsWith('/firebasejs/');
+  if (e.request.method !== 'GET' || (url.origin !== location.origin && !firebase)) return;
   e.respondWith(caches.open(CACHE).then(async (cache) => {
     const saved = await cache.match(e.request, { ignoreSearch: true });
     const fresh = fetch(e.request).then((res) => {
