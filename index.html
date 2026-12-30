@@ -273,7 +273,7 @@ function pintar(){
   const semana=[...items,...ocurrencias(lunes,domingo)].filter(i=>i.date>=lunes&&i.date<=domingo).sort(porFecha);
   const faltan=semana.filter(i=>i.status!=='done');
   const corto=d=>fecha(d).toLocaleDateString('es-VE',{day:'numeric',month:'short'});
-  h=`<div class="semana">Esta semana · ${corto(lunes)} al ${corto(domingo)}</div>`+cuenta(semana)+(porDias(faltan)||vacio('No te queda nada pendiente esta semana.'));
+  h=`<div class="semana">Esta semana · ${corto(lunes)} al ${corto(domingo)}</div>`+cuenta(faltan)+(porDias(faltan)||vacio('No te queda nada pendiente esta semana.'));
  }
  if(vista==='mes'){
   const y=mes.getFullYear(),m=mes.getMonth(),pref=`${y}-${pad(m+1)}`;
@@ -288,8 +288,7 @@ function pintar(){
   for(let ini=1,n=1;ini<=ultimo;n++){
    const dow=new Date(y,m,ini).getDay(),fin=Math.min(ultimo,ini+(dow?7-dow:0));
    const s=l.filter(i=>{const d=+i.date.slice(8);return d>=ini&&d<=fin});
-   const completa=delMes.filter(i=>i.date.startsWith(pref)&&+i.date.slice(8)>=ini&&+i.date.slice(8)<=fin);
-   if(s.length)h+=`<div class="semana">Semana ${n} · del ${ini} al ${fin}</div>`+cuenta(hechas?s:completa)+porDias(s);
+   if(s.length)h+=`<div class="semana">Semana ${n} · del ${ini} al ${fin}</div>`+cuenta(s)+porDias(s);
    ini=fin+1;
   }
   h=h||vacio(hechas?'Todavía no hay nada hecho en este mes.':'Nada pendiente en este mes.');
