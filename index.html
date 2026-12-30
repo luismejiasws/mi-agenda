@@ -72,6 +72,9 @@ nav{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}nav button{font-size:.
 .etq.choque{background:#ffb020;color:#271a00}
 .cuenta{display:flex;flex-wrap:wrap;gap:6px;margin:-2px 0 8px}.cuenta span{border:1.5px solid var(--c);color:var(--c);border-radius:999px;padding:2px 10px;font-size:.78rem;font-weight:800}
 h2.dia{color:var(--ink)}
+textarea{resize:none;overflow:hidden;line-height:1.4}
+#formTarea{align-items:flex-end}
+.item .nota{white-space:pre-wrap}
 </style>
 </head>
 <body>
@@ -94,7 +97,7 @@ h2.dia{color:var(--ink)}
   <button data-v="pautas"><svg class="ico" aria-hidden="true"><use href="#i-pautas"/></svg>Pautas</button><button data-v="personal"><svg class="ico" aria-hidden="true"><use href="#i-personal"/></svg>Personal</button><button data-v="tareas"><svg class="ico" aria-hidden="true"><use href="#i-tareas"/></svg>Por hacer</button>
  </nav>
  <div id="buscador" hidden><input type="search" id="buscar" list="sugerencias" placeholder="Escribe un estudio..." aria-label="Buscar estudio" autocomplete="off"><datalist id="sugerencias"></datalist></div>
- <form id="formTarea" hidden><input id="tareaTxt" placeholder="¿Qué tienes que hacer?" aria-label="Nueva cosa por hacer" autocomplete="off"><button class="on">Agregar</button></form>
+ <form id="formTarea" hidden><textarea id="tareaTxt" rows="1" placeholder="¿Qué tienes que hacer?" aria-label="Nueva cosa por hacer"></textarea><button class="on">Agregar</button></form>
  <div id="controles"></div>
  <div id="lista"></div>
 </main>
@@ -236,7 +239,7 @@ function tarjeta(i,conFecha){
    ${f?`<div class="sub">${f}</div>`:''}
    ${tarea&&!conFecha&&!hecho?'':`${cuando?`<span class="etq">${cuando}</span>`:''}<span class="etq">${tipo}</span>`}${choca(i)?'<span class="etq choque">Choca de hora</span>':''}
    <div><strong>${esc(p?i.studio:i.title)}</strong></div>
-   ${i.notes?`<div class="sub">${esc(i.notes)}</div>`:''}
+   ${i.notes?`<div class="sub nota">${esc(i.notes)}</div>`:''}
   </div>
   <div class="pie">${tarea?`<button data-quitar-tarea="${esc(i.id)}">Borrar</button>`:''}<button class="marca ${hecho?'on':''}" data-marcar="${esc(i.id)}" data-tipo="${i.tipo}" data-dia="${i.date}" aria-pressed="${hecho}">${hecho?'✓ ':''}${palabra}</button></div>
  </div>`;
@@ -366,7 +369,7 @@ function editar(tipo,id){
  $('actividad').value=i?.title||'';
  $('notas').value=i?.notes||'';
  $('borrar').style.visibility=i?'visible':'hidden';
- marcarForm();abrir($('dlg'));
+ marcarForm();abrir($('dlg'));crecer($('notas'));
 }
 $('form').onsubmit=e=>{
  e.preventDefault();
@@ -435,9 +438,13 @@ $('lista').onclick=e=>{
  }
  else if(ed)editar(ed.dataset.tipo,ed.dataset.editar);
 };
+/* Las cajas de escribir crecen con el texto */
+function crecer(t){t.style.height='auto';if(t.scrollHeight)t.style.height=t.scrollHeight+2+'px'}
+document.addEventListener('input',e=>{if(e.target.tagName==='TEXTAREA')crecer(e.target)});
+$('tareaTxt').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('formTarea').requestSubmit()}};
 $('formTarea').onsubmit=e=>{
  e.preventDefault();const t=$('tareaTxt').value.trim();if(!t)return;
- datos.tareas.push({id:nuevoId(),date:iso(new Date()),title:t,status:'pending'});$('tareaTxt').value='';guardar();pintar();
+ datos.tareas.push({id:nuevoId(),date:iso(new Date()),title:t,status:'pending'});$('tareaTxt').value='';crecer($('tareaTxt'));guardar();pintar();
 };
 /* Deslizar con el dedo: hacia la izquierda avanza Inicio, Mes, Pautas, Personal y vuelve a Inicio */
 const VISTAS=['inicio','mes','pautas','personal','tareas'];
