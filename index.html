@@ -78,7 +78,10 @@ textarea{resize:none;overflow:hidden;line-height:1.4}
 #clima{margin-top:4px}#btnClima{padding:4px 11px;font-size:.75rem}
 .verfoto{margin-right:auto}
 #prevFoto img{max-width:100%;max-height:180px;border-radius:16px;display:block;margin-bottom:6px}
-#visor{max-width:640px;padding:10px;text-align:center}#visor img{max-width:100%;max-height:78vh;border-radius:14px;background:#fff}
+#visor{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;padding:10px;border:0;border-radius:0;overflow:hidden}
+#visor[open]{display:flex;flex-direction:column;gap:8px}
+#marco{flex:1;min-height:0;overflow:hidden;touch-action:none;display:flex;align-items:center;justify-content:center;user-select:none}
+#marco img{max-width:100%;max-height:100%;background:#fff;will-change:transform;-webkit-user-drag:none}
 </style>
 </head>
 <body>
@@ -107,7 +110,7 @@ textarea{resize:none;overflow:hidden;line-height:1.4}
 </main>
 <button id="mas" class="on" aria-label="Anotar"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg></button>
 <div id="aviso" role="status" hidden></div>
-<dialog id="visor"><img id="fotoGrande" alt="Foto guardada"><div class="fila" style="justify-content:center"><button type="button" data-cerrar>Cerrar</button></div></dialog>
+<dialog id="visor"><div id="marco"><img id="fotoGrande" alt="Foto guardada" draggable="false"></div><div class="sub" style="text-align:center">Pellizca o toca dos veces para ampliar</div><div class="fila" style="justify-content:center"><button type="button" data-cerrar>Cerrar</button></div></dialog>
 
 <dialog id="dlg">
  <form id="form">
@@ -496,7 +499,7 @@ $('controles').onclick=e=>{
 };
 $('lista').onclick=async e=>{
  const v=e.target.closest('[data-foto]');
- if(v){const d=await fotoLeer(v.dataset.foto).catch(()=>null);if(!d)return avisar('La foto aún no ha llegado a este aparato.');$('fotoGrande').src=d;return abrir($('visor'))}
+ if(v){const d=await fotoLeer(v.dataset.foto).catch(()=>null);if(!d)return avisar('La foto aún no ha llegado a este aparato.');$('fotoGrande').src=d;zoomInicial();return abrir($('visor'))}
  const q=e.target.closest('[data-quitar-tarea]'),m=e.target.closest('[data-marcar]'),ed=e.target.closest('[data-editar]');
  if(q){if(confirm('¿Seguro que quieres borrar esto?')){datos.tareas=datos.tareas.filter(x=>x.id!==q.dataset.quitarTarea);guardar();pintar()}}
  else if(m){
@@ -550,6 +553,41 @@ $('misEstudios').onclick=e=>{
  if(datos.pautas.some(p=>p.studio===s))return avisar('Ese estudio tiene pautas anotadas, por eso se queda.');
  if(confirm('¿Quitar '+s+'?')){datos.estudios=datos.estudios.filter(x=>x!==s);guardar();pintarEstudios();pintar()}
 };
+/* Zoom de la foto: se queda donde lo dejes */
+let zoom=1,zx=0,zy=0,dedos=new Map(),toqueFoto=0,movido=false,inicioDedo=null;
+function ponerZoom(){
+ const i=$('fotoGrande'),m=$('marco');
+ const mx=Math.max(0,(i.offsetWidth*zoom-m.clientWidth)/2),my=Math.max(0,(i.offsetHeight*zoom-m.clientHeight)/2);
+ zx=Math.min(mx,Math.max(-mx,zx));zy=Math.min(my,Math.max(-my,zy));
+ i.style.transform=`translate(${zx}px,${zy}px) scale(${zoom})`;
+}
+function zoomInicial(){zoom=1;zx=zy=0;dedos.clear();toqueFoto=0;$('fotoGrande').style.transform=''}
+/* amplía dejando quieto el punto (x,y) de la pantalla */
+function ampliar(nuevo,x,y){
+ const r=$('marco').getBoundingClientRect(),cx=x-r.left-r.width/2,cy=y-r.top-r.height/2;
+ nuevo=Math.min(6,Math.max(1,nuevo));
+ zx=cx-(cx-zx)*nuevo/zoom;zy=cy-(cy-zy)*nuevo/zoom;zoom=nuevo;ponerZoom();
+}
+const medio=()=>{const[a,b]=[...dedos.values()];return{x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)}};
+$('marco').addEventListener('pointerdown',e=>{
+ try{$('marco').setPointerCapture(e.pointerId)}catch(err){}
+ dedos.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(dedos.size===1){movido=false;inicioDedo={x:e.clientX,y:e.clientY}}else movido=true;
+});
+$('marco').addEventListener('pointermove',e=>{
+ const p=dedos.get(e.pointerId);if(!p)return;
+ const antes=dedos.size===2?medio():null,dx=e.clientX-p.x,dy=e.clientY-p.y;
+ dedos.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(Math.hypot(e.clientX-inicioDedo.x,e.clientY-inicioDedo.y)>10)movido=true;
+ if(antes){const ya=medio();zx+=ya.x-antes.x;zy+=ya.y-antes.y;if(antes.d)ampliar(zoom*ya.d/antes.d,ya.x,ya.y)}
+ else if(dedos.size===1&&zoom>1){zx+=dx;zy+=dy;ponerZoom()}
+});
+const soltar=e=>{
+ if(!dedos.delete(e.pointerId)||dedos.size||movido||e.type!=='pointerup')return;
+ if(Date.now()-toqueFoto<320){toqueFoto=0;ampliar(zoom>1?1:3,e.clientX,e.clientY)}else toqueFoto=Date.now();
+};
+$('marco').addEventListener('pointerup',soltar);$('marco').addEventListener('pointercancel',soltar);
+$('marco').addEventListener('wheel',e=>{e.preventDefault();ampliar(zoom*(e.deltaY<0?1.2:1/1.2),e.clientX,e.clientY)},{passive:false});
 /* Clima: solo consulta la ubicación cuando se toca el botón */
 const CIELO=c=>c===0?'Despejado':c<=2?'Parcialmente nublado':c===3?'Nublado':c<=48?'Neblina':c<=57?'Llovizna':c<=67||c>=80&&c<=82?'Lluvia':c<=86?'Nieve':'Tormenta';
 function pintarClima(){
