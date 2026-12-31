@@ -75,6 +75,10 @@ h2.dia{color:var(--ink)}
 textarea{resize:none;overflow:hidden;line-height:1.4}
 #formTarea{align-items:flex-end}
 .item .nota{white-space:pre-wrap}
+#clima{margin-top:4px}#btnClima{padding:4px 11px;font-size:.75rem}
+.verfoto{margin-right:auto}
+#prevFoto img{max-width:100%;max-height:180px;border-radius:16px;display:block;margin-bottom:6px}
+#visor{max-width:640px;padding:10px;text-align:center}#visor img{max-width:100%;max-height:78vh;border-radius:14px;background:#fff}
 </style>
 </head>
 <body>
@@ -89,7 +93,7 @@ textarea{resize:none;overflow:hidden;line-height:1.4}
 </svg>
 <main>
  <header>
-  <div><h1>Agenda</h1><div class="sub" id="fechaHoy"></div><div class="arriba"><div class="reloj" id="reloj"></div><div class="perfil" id="perfil" hidden><img id="foto" alt="" referrerpolicy="no-referrer"><span id="nombre"></span></div></div><div class="sub" id="nube"></div></div>
+  <div><h1>Agenda</h1><div class="sub" id="fechaHoy"></div><div class="arriba"><div class="reloj" id="reloj"></div><div class="perfil" id="perfil" hidden><img id="foto" alt="" referrerpolicy="no-referrer"><span id="nombre"></span></div></div><div class="sub" id="nube"></div><div class="arriba" id="clima"><span class="sub" id="climaTxt"></span><button type="button" id="btnClima">Actualizar clima</button></div></div>
   <button class="redondo" id="btnAjustes" aria-label="Ajustes"><svg class="ico" aria-hidden="true"><use href="#i-ajustes"/></svg></button>
  </header>
  <nav id="nav">
@@ -103,6 +107,7 @@ textarea{resize:none;overflow:hidden;line-height:1.4}
 </main>
 <button id="mas" class="on" aria-label="Anotar"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg></button>
 <div id="aviso" role="status" hidden></div>
+<dialog id="visor"><img id="fotoGrande" alt="Foto guardada"><div class="fila" style="justify-content:center"><button type="button" data-cerrar>Cerrar</button></div></dialog>
 
 <dialog id="dlg">
  <form id="form">
@@ -126,6 +131,11 @@ textarea{resize:none;overflow:hidden;line-height:1.4}
    <button type="button" data-ap="AM">AM</button><button type="button" data-ap="PM">PM</button>
   </div>
   </div>
+  <div id="soloRepite"><label>Repetir (solo en ese mes)</label><div class="fila" id="repes"></div><div class="sub" id="repeInfo"></div></div>
+  <div id="campoFoto"><label>Foto</label><div id="prevFoto"></div>
+   <div class="fila"><button type="button" id="btnFoto">Agregar foto</button><button type="button" id="quitarFoto" hidden>Quitar foto</button></div>
+   <input type="file" id="archivoFoto" accept="image/*" hidden></div>
+  <button type="button" id="borrarSerie" hidden>Borrar este y los que siguen</button>
   <div id="campoNotas"><label for="notas" id="lblNotas"></label><textarea id="notas" rows="2"></textarea></div>
   <div class="fila" style="justify-content:space-between;margin-top:16px">
    <button type="button" id="borrar">Borrar</button>
@@ -177,13 +187,14 @@ const hora12=t=>{if(!t)return'';const[h,m]=t.split(':').map(Number);return`${h%1
 const FRECS={semanal:'Cada semana',mensual:'Cada mes',anual:'Cada año'};
 function limpiar(x){
  const ok=i=>i&&/^\d{4}-\d{2}-\d{2}$/.test(i.date);
- const base=i=>{const h=hora24(i.time);return{id:String(i.id||nuevoId()),date:i.date,time:h,status:i.status==='done'?'done':'pending'}};
+ const extra=i=>({...(i.foto?{foto:String(i.foto)}:{}),...(i.serie?{serie:String(i.serie)}:{})});
+ const base=i=>{const h=hora24(i.time);return{...extra(i),id:String(i.id||nuevoId()),date:i.date,time:h,status:i.status==='done'?'done':'pending'}};
  const pautas=(Array.isArray(x?.pautas)?x.pautas:[]).filter(ok).map(i=>({...base(i),mode:i.mode==='pr'?'pr':'live',studio:String(i.studio||'Sin estudio'),
   notes:String(i.notes||'')+(i.time&&!hora24(i.time)?` (hora: ${i.time})`:'')}));
  const personal=(Array.isArray(x?.personal)?x.personal:[]).filter(ok).map(i=>({...base(i),title:String(i.title||'Actividad'),cat:CATS[i.cat]?i.cat:'general',
   notes:String(i.notes||'')+(i.time&&!hora24(i.time)?` (hora: ${i.time})`:'')}));
  const tareas=(Array.isArray(x?.tareas)?x.tareas:[]).filter(ok).map(i=>({id:String(i.id||nuevoId()),date:i.date,title:String(i.title||''),status:i.status==='done'?'done':'pending'}));
- const fijos=(Array.isArray(x?.fijos)?x.fijos:[]).filter(ok).map(i=>({id:String(i.id||nuevoId()),date:i.date,title:String(i.title||''),notes:String(i.notes||''),freq:FRECS[i.freq]?i.freq:'mensual',hechos:Array.isArray(i.hechos)?i.hechos.map(String):[]}));
+ const fijos=(Array.isArray(x?.fijos)?x.fijos:[]).filter(ok).map(i=>({id:String(i.id||nuevoId()),date:i.date,title:String(i.title||''),notes:String(i.notes||''),freq:FRECS[i.freq]?i.freq:'mensual',...extra(i),hechos:Array.isArray(i.hechos)?i.hechos.map(String):[]}));
  const estudios=[...new Set([...(Array.isArray(x?.estudios)?x.estudios:[]),...pautas.map(p=>p.studio)].map(String))].sort((a,b)=>a.localeCompare(b,'es'));
  return{pautas,personal,estudios,tareas,fijos};
 }
@@ -210,7 +221,7 @@ function ocurrencias(desde,hasta){
   for(let n=0;n<6000;n++){
    const d=f.freq==='semanal'?sumar(f.date,7*n):f.freq==='mensual'?enMes(ini.getFullYear(),ini.getMonth()+n):enMes(ini.getFullYear()+n,ini.getMonth());
    if(d>hasta)break;
-   if(d>=desde)res.push({tipo:'fijo',id:f.id,date:d,title:f.title,notes:f.notes,freq:f.freq,status:f.hechos.includes(d)?'done':'pending'});
+   if(d>=desde)res.push({tipo:'fijo',id:f.id,date:d,title:f.title,notes:f.notes,foto:f.foto,freq:f.freq,status:f.hechos.includes(d)?'done':'pending'});
   }
  }
  return res;
@@ -220,6 +231,28 @@ const COLOR={pauta:'#3da5ff',personal:'#3fdc6c',fijo:'#ff4d5e',tarea:'#9fb3c2'};
 function cuenta(l){
  const n=t=>l.filter(i=>i.tipo===t).length;
  return`<div class="cuenta">${[['pauta','pauta','pautas'],['personal','personal','personales'],['fijo','fijo','fijos'],['tarea','por hacer','por hacer']].filter(([t])=>n(t)).map(([t,u,v])=>`<span style="--c:${COLOR[t]}">${n(t)} ${n(t)===1?u:v}</span>`).join('')}</div>`;
+}
+/* Las fotos van en un almacén aparte, con más espacio */
+const almacen=new Promise((ok,no)=>{const r=indexedDB.open('mi_agenda_fotos',1);r.onupgradeneeded=()=>r.result.createObjectStore('f');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+almacen.catch(()=>{});
+const conFotos=async(modo,hacer)=>{const bd=await almacen;return new Promise((ok,no)=>{const t=bd.transaction('f',modo),r=hacer(t.objectStore('f'));t.oncomplete=()=>ok(r.result);t.onerror=t.onabort=()=>no(t.error)})};
+const fotoLeer=id=>conFotos('readonly',a=>a.get(id));
+const fotoPoner=(id,d)=>conFotos('readwrite',a=>a.put(d,id));
+const fotoQuitar=id=>conFotos('readwrite',a=>a.delete(id));
+let cola=leer('mi_agenda_colafotos')||{};
+const guardarCola=()=>{try{localStorage.setItem('mi_agenda_colafotos',JSON.stringify(cola))}catch(e){}};
+const enCola=(id,borrar)=>{cola[id]={u:Date.now(),borrar};guardarCola();window.alFoto?.()};
+const fotosUsadas=()=>[...datos.pautas,...datos.personal,...datos.fijos].map(i=>i.foto).filter(Boolean);
+async function soltarFoto(id){if(id&&!fotosUsadas().includes(id)){await fotoQuitar(id).catch(()=>{});enCola(id,true)}}
+/* Reduce la foto para que ocupe poco y el código QR siga legible */
+async function reducir(archivo){
+ const img=await createImageBitmap(archivo);
+ for(let lado=1600,q=.85;;lado*=.82,q=Math.max(.6,q-.06)){
+  const k=Math.min(1,lado/Math.max(img.width,img.height)),c=document.createElement('canvas');
+  c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
+  const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);
+  const d=c.toDataURL('image/jpeg',q);if(d.length<650000||lado<500)return d;
+ }
 }
 /* Dos presenciales con menos de una hora de diferencia */
 function choca(p){
@@ -241,7 +274,7 @@ function tarjeta(i,conFecha){
    <div><strong>${esc(p?i.studio:i.title)}</strong></div>
    ${i.notes?`<div class="sub nota">${esc(i.notes)}</div>`:''}
   </div>
-  <div class="pie">${tarea?`<button data-quitar-tarea="${esc(i.id)}">Borrar</button>`:''}<button class="marca ${hecho?'on':''}" data-marcar="${esc(i.id)}" data-tipo="${i.tipo}" data-dia="${i.date}" aria-pressed="${hecho}">${hecho?'✓ ':''}${palabra}</button></div>
+  <div class="pie">${i.foto?`<button class="verfoto" data-foto="${esc(i.foto)}">Ver foto</button>`:''}${tarea?`<button data-quitar-tarea="${esc(i.id)}">Borrar</button>`:''}<button class="marca ${hecho?'on':''}" data-marcar="${esc(i.id)}" data-tipo="${i.tipo}" data-dia="${i.date}" aria-pressed="${hecho}">${hecho?'✓ ':''}${palabra}</button></div>
  </div>`;
 }
 function porDias(items){
@@ -325,13 +358,28 @@ addEventListener('popstate',()=>document.querySelectorAll('dialog[open]').forEac
 document.querySelectorAll('dialog').forEach(d=>d.addEventListener('cancel',e=>{e.preventDefault();cerrar()}));
 document.querySelectorAll('[data-cerrar]').forEach(b=>b.onclick=cerrar);
 
+function fechasRepe(desde,repe){
+ if(!desde||repe==='no')return[desde];
+ const res=[],paso=repe==='dia'?1:7;
+ for(let d=desde;d.slice(0,7)===desde.slice(0,7);d=sumar(d,paso))res.push(d);
+ return res;
+}
+async function pintarFoto(){
+ const d=edit.nueva||(edit.foto?await fotoLeer(edit.foto).catch(()=>null):null);
+ $('prevFoto').innerHTML=d?`<img src="${d}" alt="Foto">`:edit.foto?'<div class="sub">La foto aún no ha llegado a este aparato.</div>':'';
+ $('quitarFoto').hidden=!(d||edit.foto);$('btnFoto').textContent=d||edit.foto?'Cambiar foto':'Agregar foto';
+}
 function marcarForm(){
  const p=edit.tipo==='pauta',fx=edit.tipo==='fijo';
  document.querySelectorAll('#tipos button').forEach(b=>b.classList.toggle('on',b.dataset.t===edit.tipo));
  document.querySelectorAll('#modos button').forEach(b=>b.classList.toggle('on',b.dataset.m===edit.mode));
  $('tipos').hidden=!!edit.id;
  $('soloPauta').hidden=!p;$('soloPersonal').hidden=p;
- $('soloFijo').hidden=!fx;$('cajaHora').hidden=fx;$('cats').hidden=fx;
+ $('soloFijo').hidden=!fx;
+ $('soloRepite').hidden=fx||!!edit.id;
+ $('repes').innerHTML=[['no','No repetir'],['dia','Cada día'],['semana','Cada semana']].map(([v,t])=>`<button type="button" class="${v===edit.repe?'on':''}" data-r="${v}">${t}</button>`).join('');
+ const n=fechasRepe($('fecha').value,edit.repe).length;
+ $('repeInfo').textContent=edit.repe==='no'?'':`Se anota ${n} ${n===1?'vez':'veces'}, hasta fin de ese mes.`;$('cajaHora').hidden=fx;$('cats').hidden=fx;
  $('lblFecha').textContent=fx?'Primer día (se repite a partir de aquí)':'Día';
  document.querySelector('label[for=actividad]').textContent=fx?'¿Qué no se puede olvidar?':'Actividad';
  $('actividad').placeholder=fx?'Plan del teléfono, internet, cumpleaños...':'Cine, cita, entreno...';
@@ -359,7 +407,7 @@ $('hh').onchange=()=>{const h=+$('hh').value;if(h)ampm=h>=7&&h<=11?'AM':'PM';mar
 $('hora').onclick=e=>{const a=e.target.dataset.ap;if(a){ampm=a;marcarAP()}};
 function editar(tipo,id){
  const i=id?datos[LISTAS[tipo]].find(x=>x.id===id):null;
- edit={tipo,freq:i?.freq||'mensual',hechos:i?.hechos||[],id:i?.id||'',mode:i?.mode||'live',cat:i?.cat||'general',status:i?.status||'pending',notes:i?.notes||''};
+ edit={tipo,repe:'no',foto:i?.foto||'',antes:i?.foto||'',nueva:'',serie:i?.serie||'',freq:i?.freq||'mensual',hechos:i?.hechos||[],id:i?.id||'',mode:i?.mode||'live',cat:i?.cat||'general',status:i?.status||'pending',notes:i?.notes||''};
  $('titulo').textContent=i?'Editar':'Anotar';
  $('estudio').innerHTML='<option value="">Elige un estudio...</option>'+datos.estudios.map(s=>`<option>${esc(s)}</option>`).join('')+'<option value="+">Estudio nuevo...</option>';
  $('estudio').value=i?.studio||(datos.estudios.length?'':'+');
@@ -369,17 +417,39 @@ function editar(tipo,id){
  $('actividad').value=i?.title||'';
  $('notas').value=i?.notes||'';
  $('borrar').style.visibility=i?'visible':'hidden';
- marcarForm();abrir($('dlg'));crecer($('notas'));
+ marcarForm();pintarFoto();$('borrarSerie').hidden=!edit.serie;abrir($('dlg'));crecer($('notas'));
 }
-$('form').onsubmit=e=>{
- e.preventDefault();
+$('repes').onclick=e=>{const r=e.target.dataset.r;if(r){edit.repe=r;marcarForm()}};
+$('fecha').onchange=()=>marcarForm();
+$('btnFoto').onclick=()=>$('archivoFoto').click();
+$('archivoFoto').onchange=async e=>{
+ const f=e.target.files[0];e.target.value='';if(!f)return;
+ try{edit.nueva=await reducir(f);pintarFoto()}catch(err){avisar('No se pudo leer esa imagen.')}
+};
+$('quitarFoto').onclick=()=>{edit.nueva='';edit.foto='';pintarFoto()};
+$('borrarSerie').onclick=async()=>{
+ if(!confirm('¿Borrar este y todos los que siguen de esta repetición?'))return;
+ const k=LISTAS[edit.tipo],yo=datos[k].find(x=>x.id===edit.id);if(!yo)return;
+ const fuera=datos[k].filter(x=>x.serie===yo.serie&&x.date>=yo.date);
+ datos[k]=datos[k].filter(x=>!fuera.includes(x));guardar();cerrar();pintar();
+ for(const f of new Set(fuera.map(x=>x.foto)))await soltarFoto(f);
+};
+let guardando=false;
+$('form').onsubmit=async e=>{
+ e.preventDefault();if(guardando)return;
+ if(edit.nueva){
+  guardando=true;const id=nuevoId();
+  try{await fotoPoner(id,edit.nueva);edit.foto=id;edit.nueva='';enCola(id,false)}
+  catch(err){guardando=false;return avisar('No se pudo guardar la foto. Revisa el espacio del teléfono.')}
+  guardando=false;
+ }
  const p=edit.tipo==='pauta';
- const base={id:edit.id||nuevoId(),date:$('fecha').value,time:leerHora(),status:edit.status};
+ const base={id:edit.id||nuevoId(),date:$('fecha').value,time:leerHora(),status:edit.status,...(edit.foto?{foto:edit.foto}:{}),...(edit.serie?{serie:edit.serie}:{})};
  let item;
  if(edit.tipo==='fijo'){
   const t=$('actividad').value.trim();
   if(!t)return avisar('Falta el nombre del recordatorio.');
-  item={id:base.id,date:base.date,title:t,notes:$('notas').value.trim(),freq:edit.freq,hechos:edit.hechos};
+  item={id:base.id,date:base.date,title:t,notes:$('notas').value.trim(),freq:edit.freq,hechos:edit.hechos,...(edit.foto?{foto:edit.foto}:{})};
  }else if(p){
   const s=($('estudio').value==='+'?$('nuevoEstudio').value:$('estudio').value).trim();
   if(!s)return avisar('Falta el estudio.');
@@ -392,15 +462,20 @@ $('form').onsubmit=e=>{
  }
  const l=datos[LISTAS[edit.tipo]],n=l.findIndex(x=>x.id===item.id);
  if(n<0)l.push(item);else l[n]=item;
+ if(!edit.id&&edit.tipo!=='fijo'&&edit.repe!=='no'){
+  const dias=fechasRepe(item.date,edit.repe).slice(1);
+  if(dias.length){item.serie=nuevoId();dias.forEach(d=>l.push({...item,id:nuevoId(),date:d}))}
+ }
  const bien=guardar();
  mes=new Date(fecha(item.date).getFullYear(),fecha(item.date).getMonth(),1);
  cerrar();pintar();
+ if(edit.antes&&edit.antes!==edit.foto)soltarFoto(edit.antes);
  if(bien)setTimeout(()=>avisar(choca({...item,tipo:edit.tipo})?'Guardado. ⚠️ Ojo: choca de hora con otra pauta.':'Guardado.'),100);
 };
 $('borrar').onclick=()=>{
  if(!confirm(edit.tipo==='fijo'?'¿Borrar este recordatorio? Se quitan todas sus repeticiones.':'¿Seguro que quieres borrar esto?'))return;
  const k=LISTAS[edit.tipo];
- datos[k]=datos[k].filter(x=>x.id!==edit.id);guardar();cerrar();pintar();
+ datos[k]=datos[k].filter(x=>x.id!==edit.id);guardar();cerrar();pintar();soltarFoto(edit.antes);
 };
 $('frecs').onclick=e=>{const f=e.target.dataset.f;if(f){edit.freq=f;marcarForm()}};
 $('tipos').onclick=e=>{const t=e.target.closest('[data-t]')?.dataset.t;if(t){edit.tipo=t;marcarForm()}};
@@ -419,7 +494,9 @@ $('controles').onclick=e=>{
  if(d.paso){mes=periodo==='anio'?new Date(mes.getFullYear()+ +d.paso,mes.getMonth(),1):new Date(mes.getFullYear(),mes.getMonth()+ +d.paso,1);pintar()}
  if(d.pend){soloPend=!soloPend;pintar()}
 };
-$('lista').onclick=e=>{
+$('lista').onclick=async e=>{
+ const v=e.target.closest('[data-foto]');
+ if(v){const d=await fotoLeer(v.dataset.foto).catch(()=>null);if(!d)return avisar('La foto aún no ha llegado a este aparato.');$('fotoGrande').src=d;return abrir($('visor'))}
  const q=e.target.closest('[data-quitar-tarea]'),m=e.target.closest('[data-marcar]'),ed=e.target.closest('[data-editar]');
  if(q){if(confirm('¿Seguro que quieres borrar esto?')){datos.tareas=datos.tareas.filter(x=>x.id!==q.dataset.quitarTarea);guardar();pintar()}}
  else if(m){
@@ -473,6 +550,32 @@ $('misEstudios').onclick=e=>{
  if(datos.pautas.some(p=>p.studio===s))return avisar('Ese estudio tiene pautas anotadas, por eso se queda.');
  if(confirm('¿Quitar '+s+'?')){datos.estudios=datos.estudios.filter(x=>x!==s);guardar();pintarEstudios();pintar()}
 };
+/* Clima: solo consulta la ubicación cuando se toca el botón */
+const CIELO=c=>c===0?'Despejado':c<=2?'Parcialmente nublado':c===3?'Nublado':c<=48?'Neblina':c<=57?'Llovizna':c<=67||c>=80&&c<=82?'Lluvia':c<=86?'Nieve':'Tormenta';
+function pintarClima(){
+ const w=leer('mi_agenda_clima');
+ if(!w){$('climaTxt').textContent='';return}
+ const cuando=new Date(w.t),deHoy=iso(cuando)===iso(new Date());
+ $('climaTxt').textContent=`${w.lugar} · ${w.ahora}° · ${w.cielo} · lluvia ${w.lluvia}% (${w.min}° a ${w.max}°) · ${deHoy?'':cuando.toLocaleDateString('es-VE',{day:'numeric',month:'short'})+', '}${hora12(`${pad(cuando.getHours())}:${pad(cuando.getMinutes())}`)}`;
+}
+const pedirJson=async u=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),15000);try{const r=await fetch(u,{signal:c.signal});if(!r.ok)throw 0;return await r.json()}finally{clearTimeout(t)}};
+$('btnClima').onclick=async()=>{
+ if(!navigator.onLine)return avisar('Sin internet: se queda el último clima guardado.');
+ $('btnClima').disabled=true;$('btnClima').textContent='Buscando...';
+ let lat=10.49,lon=-66.88,lugar='Caracas',propio=false;
+ try{
+  const p=await new Promise((ok,no)=>navigator.geolocation.getCurrentPosition(ok,no,{timeout:15000,maximumAge:0}));
+  lat=+p.coords.latitude.toFixed(2);lon=+p.coords.longitude.toFixed(2);propio=true;lugar='Tu zona';
+ }catch(e){avisar('No pude usar tu ubicación. Muestro Caracas.')}
+ try{
+  if(propio){try{const l=await pedirJson(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=es`);lugar=l.city||l.locality||lugar}catch(e){}}
+  const d=await pedirJson(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=1`);
+  const w={t:Date.now(),lugar,ahora:Math.round(d.current.temperature_2m),cielo:CIELO(d.current.weather_code),lluvia:d.daily.precipitation_probability_max[0]??0,max:Math.round(d.daily.temperature_2m_max[0]),min:Math.round(d.daily.temperature_2m_min[0])};
+  localStorage.setItem('mi_agenda_clima',JSON.stringify(w));pintarClima();
+ }catch(e){avisar('No se pudo traer el clima. Intenta otra vez.')}
+ $('btnClima').disabled=false;$('btnClima').textContent='Actualizar clima';
+};
+pintarClima();
 if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!document.querySelector('dialog[open]'))pintar()});
 pintar();
@@ -510,7 +613,7 @@ function perfil(u){
  if(p.f){$('foto').onerror=()=>$('foto').hidden=true;$('foto').src=p.f}
 }
 function estado(){
- const faltan=Object.values(meta.r).filter(x=>!x.ok).length;
+ const faltan=Object.values(meta.r).filter(x=>!x.ok).length+Object.keys(cola).length;
  let t;
  if(!location.protocol.startsWith('http'))t='Solo funciona desde la dirección de GitHub.';
  else if(!F)t='Sin conexión con Firebase. Todo se guarda en este aparato.';
@@ -522,8 +625,23 @@ function estado(){
  $('syncEntrar').hidden=$('syncRegistro').hidden=!!usuario;$('syncSalir').hidden=!usuario;
  $('nube').textContent=usuario?(fallo?'Sin sincronizar: revisa Ajustes':(alDia&&!faltan&&navigator.onLine?'Sincronizado':'Pendiente de sincronizar')):'';
 }
+const enviandoFotos=new Set();
+async function subirFotos(){
+ if(!usuario||!alDia)return;
+ for(const[id,x]of Object.entries(cola)){
+  if(enviandoFotos.has(id))continue;
+  enviandoFotos.add(id);
+  const d=x.borrar?'':await fotoLeer(id).catch(()=>null);
+  if(d==null){delete cola[id];guardarCola();enviandoFotos.delete(id);continue}
+  F.setDoc(F.doc(db,'usuarios',usuario.uid,'registros','i_'+id),{k:'foto',d,u:x.u,b:true,s:F.serverTimestamp()})
+   .then(()=>{if(cola[id]?.u===x.u){delete cola[id];guardarCola()}enviandoFotos.delete(id);estado()})
+   .catch(e=>{enviandoFotos.delete(id);fallar(e)});
+ }
+}
+window.alFoto=()=>{subirFotos();estado()};
 function subir(){
  if(!usuario||!alDia)return estado();
+ subirFotos();
  Object.entries(meta.r).filter(([,x])=>!x.ok&&!x.enviando).forEach(([id,x])=>{
   x.enviando=true;
   const d=x.k==='estudios'?x.j:JSON.parse(x.j);
@@ -536,6 +654,11 @@ function subir(){
 function fallar(e){fallo=e?.code==='permission-denied'?'Firebase no dio permiso. Revisa las reglas y el correo.':'No se pudo sincronizar ('+(e?.code||'error')+').';estado()}
 /* Recibe lo nuevo. Si algo cambió en dos sitios, gana lo más reciente */
 function aplicar(id,r){
+ if(r.k==='foto'){
+  const f=id.slice(2);delete meta.r[id];
+  if(!cola[f])(r.d?fotoPoner(f,r.d):fotoQuitar(f)).catch(()=>{});
+  return false;
+ }
  const x=meta.r[id];
  if(x&&x.u>r.u){if(x.ok)x.ok=false;return false}
  const j=orden(r.d),cambio=!x||x.j!==j||x.b!==r.b;
@@ -553,7 +676,7 @@ function aplicar(id,r){
  return true;
 }
 function escuchar(){
- parar?.();alDia=false;fallo='';Object.values(meta.r).forEach(x=>delete x.enviando);
+ parar?.();alDia=false;fallo='';enviandoFotos.clear();Object.values(meta.r).forEach(x=>delete x.enviando);
  const col=F.collection(db,'usuarios',usuario.uid,'registros');
  const q=F.query(col,F.where('s','>',new F.Timestamp(Math.max(0,meta.desde-120),0)),F.orderBy('s'));
  parar=F.onSnapshot(q,{includeMetadataChanges:true},snap=>{
@@ -582,7 +705,7 @@ async function arrancar(){
   au.onAuthStateChanged(auth,u=>{
    usuario=u;perfil(u);parar?.();parar=null;
    if(u){
-    if(meta.uid!==u.uid){meta.uid=u.uid;meta.desde=0;Object.values(meta.r).forEach(x=>x.ok=false);guardarMeta()}
+    if(meta.uid!==u.uid){meta.uid=u.uid;meta.desde=0;Object.values(meta.r).forEach(x=>x.ok=false);guardarMeta();fotosUsadas().forEach(f=>cola[f]={u:Date.now()});guardarCola()}
     Object.values(meta.r).forEach(x=>delete x.enviando);
     escuchar();
    }
