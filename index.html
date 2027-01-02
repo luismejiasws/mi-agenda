@@ -82,6 +82,11 @@ textarea{resize:none;overflow:hidden;line-height:1.4}
 #visor[open]{display:flex;flex-direction:column;gap:8px}
 #marco{flex:1;min-height:0;overflow:hidden;touch-action:none;display:flex;align-items:center;justify-content:center;user-select:none}
 #marco img{max-width:100%;max-height:100%;background:#fff;will-change:transform;-webkit-user-drag:none}
+#cajaFecha{position:relative}#cajaFecha>input{width:100%;padding-right:56px}
+#almanaque{position:absolute;right:4px;top:0;bottom:0;width:46px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+#almanaque .ico{width:22px;height:22px}
+#almanaque input{position:absolute;inset:0;width:100%;height:100%;opacity:0;padding:0;cursor:pointer}
+#almanaque input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
 </style>
 </head>
 <body>
@@ -115,9 +120,14 @@ textarea{resize:none;overflow:hidden;line-height:1.4}
 
 <dialog id="dlg">
  <form id="form">
-  <h3 id="titulo" style="margin:0"></h3>
+  <h3 id="titulo" style="margin:0" tabindex="-1" autofocus></h3>
   <div class="fila" id="tipos"><button type="button" data-t="pauta"><svg class="ico" aria-hidden="true"><use href="#i-pautas"/></svg> Pauta</button><button type="button" data-t="personal"><svg class="ico" aria-hidden="true"><use href="#i-personal"/></svg> Personal</button><button type="button" data-t="fijo"><svg class="ico" aria-hidden="true"><use href="#i-fijo"/></svg> Fijo</button><button type="button" data-t="cumple"><svg class="ico" aria-hidden="true"><use href="#i-cumple"/></svg> Cumpleaños</button></div>
-  <label for="fecha" id="lblFecha">Día</label><input type="date" id="fecha" required>
+  <label for="fechaTxt" id="lblFecha">Día</label>
+  <div id="cajaFecha">
+   <input id="fechaTxt" inputmode="decimal" maxlength="12" placeholder="día/mes/año" autocomplete="off">
+   <span id="almanaque"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM3 10h18M8 3v4M16 3v4"/></svg><input type="date" id="fecha" tabindex="-1" aria-label="Elegir en el almanaque"></span>
+  </div>
+  <div class="sub" id="fechaInfo"></div>
   <div id="soloFijo"><label>Se repite</label><div class="fila" id="frecs"></div></div>
   <div id="soloPauta">
    <div class="fila" id="modos"><button type="button" data-m="live">Presencial</button><button type="button" data-m="pr">Remota</button></div>
@@ -418,7 +428,7 @@ function editar(tipo,id){
  $('estudio').innerHTML='<option value="">Elige un estudio...</option>'+datos.estudios.map(s=>`<option>${esc(s)}</option>`).join('')+'<option value="+">Estudio nuevo...</option>';
  $('estudio').value=i?.studio||(datos.estudios.length?'':'+');
  $('nuevoEstudio').value='';
- $('fecha').value=i?.date||iso(new Date());
+ ponerFecha(i?.date||iso(new Date()));
  ponerHora(i?.time||'');
  $('actividad').value=i?.title||'';
  $('notas').value=i?.notes||'';
@@ -426,7 +436,30 @@ function editar(tipo,id){
  marcarForm();pintarFoto();$('borrarSerie').hidden=!edit.serie;abrir($('dlg'));crecer($('notas'));
 }
 $('repes').onclick=e=>{const r=e.target.dataset.r;if(r){edit.repe=r;marcarForm()}};
-$('fecha').onchange=()=>marcarForm();
+/* Fecha híbrida: se escribe (día/mes/año) o se elige en el almanaque */
+const escrita=v=>v?v.split('-').reverse().join('/'):'';
+function entender(t){
+ let p=t.split(/\D+/).filter(Boolean);
+ if(p.length===1&&p[0].length===8)p=[p[0].slice(0,2),p[0].slice(2,4),p[0].slice(4)];
+ if(p.length!==3||p[0].length>2||p[1].length>2||![2,4].includes(p[2].length))return'';
+ const d=+p[0],m=+p[1],a=p[2].length===2?2000+ +p[2]:+p[2],f=new Date(a,m-1,d,12);
+ return a>=1900&&f.getMonth()===m-1&&f.getDate()===d?iso(f):'';
+}
+function infoFecha(){
+ const v=$('fecha').value;
+ $('fechaInfo').textContent=v?fecha(v).toLocaleDateString('es-VE',{weekday:'long',day:'numeric',month:'long',year:'numeric'}):$('fechaTxt').value?'Escríbela así: 10/01/2027':'';
+}
+function ponerFecha(v){$('fecha').value=v;$('fechaTxt').value=escrita(v);infoFecha()}
+$('fechaTxt').oninput=e=>{
+ const c=$('fechaTxt');
+ if(e.inputType==='insertText'&&/\/\D$/.test(c.value))c.value=c.value.slice(0,-1);
+ /* las barras se ponen solas solo cuando se escribe al final */
+ if(e.inputType==='insertText'&&c.selectionStart===c.value.length&&/^(\d\d|\d{1,2}\D\d\d)$/.test(c.value))c.value+='/';
+ $('fecha').value=entender(c.value);infoFecha();marcarForm();
+};
+$('fechaTxt').onblur=()=>{if($('fecha').value)$('fechaTxt').value=escrita($('fecha').value)};
+$('fecha').onchange=()=>{ponerFecha($('fecha').value);marcarForm()};
+$('fecha').onclick=()=>{try{$('fecha').showPicker()}catch(e){}};
 $('btnFoto').onclick=()=>$('archivoFoto').click();
 $('archivoFoto').onchange=async e=>{
  const f=e.target.files[0];e.target.value='';if(!f)return;
@@ -443,6 +476,7 @@ $('borrarSerie').onclick=async()=>{
 let guardando=false;
 $('form').onsubmit=async e=>{
  e.preventDefault();if(guardando)return;
+ if(!$('fecha').value)return avisar('Revisa la fecha. Ejemplo: 10/01/2027');
  if(edit.nueva){
   guardando=true;const id=nuevoId();
   try{await fotoPoner(id,edit.nueva);edit.foto=id;edit.nueva='';enCola(id,false)}
